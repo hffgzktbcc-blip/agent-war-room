@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="War room">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<title>War room</title>
+<style>
+:root{--bg:#0b0f14;--fg:#e6edf3;--mute:#9aa4af;--card:#151b23;--line:#2d343d;--acc:#2f81f7;--ok:#3fb950;--bad:#f85149;--grey:#8b949e;
+--okbg:#0f2a18;--badbg:#341516;--greybg:#1d232b;--boss:#3a2f0b;--bossline:#d29922;--mention:#1f2a3a;--l:68%}
+@media (prefers-color-scheme:light){:root{--bg:#f3f5f8;--fg:#1f2328;--mute:#59636e;--card:#fff;--line:#d1d9e0;--acc:#0969da;--ok:#1a7f37;--bad:#cf222e;--grey:#6e7781;
+--okbg:#e3f6e8;--badbg:#fde8e8;--greybg:#eceff3;--boss:#fff4d1;--bossline:#bf8700;--mention:#ddf4ff;--l:34%}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:17px/1.4 -apple-system,system-ui,sans-serif;overflow-x:hidden}
+body{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 16px}
+button:disabled{opacity:.55}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+h2{font-size:19px;margin:0 0 8px}
+.mute{color:var(--mute)}
+.ok{color:var(--ok)}
+.bad{color:var(--bad)}
+#views{flex:1;min-height:0;position:relative}
+.view{display:none;height:100%;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:14px}
+.view.on{display:block}
+#v-chat{padding:0}
+#v-chat.on{display:flex;flex-direction:column}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px;overflow-wrap:anywhere}
+#card.yes{background:var(--okbg);border-color:var(--ok)}
+#card.no{background:var(--badbg);border-color:var(--bad)}
+#card.unk{background:var(--greybg);border-color:var(--grey)}
+.q{color:var(--mute);font-weight:600}
+.big{font-size:46px;line-height:1.1;font-weight:800;margin:4px 0}
+#card.yes .big{color:var(--ok)}
+#card.no .big{color:var(--bad)}
+#card.unk .big{color:var(--grey)}
+.head{font-weight:700}
+.reason{margin:4px 0 10px}
+.job{border-top:1px solid var(--line);padding:10px 0 4px}
+.ll{margin-top:6px;padding:8px 10px;min-height:44px;border-radius:10px;background:var(--bg);border:1px solid var(--line);cursor:pointer;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ll.open{display:block}
+.facts{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.facts div{padding:2px 0}
+#upd{margin-top:8px}
+.item{border-top:1px solid var(--line);padding:12px 0}
+.item:first-of-type{border-top:0}
+.item .who{font-weight:700}
+.item .txt{margin:4px 0 10px;white-space:pre-wrap}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btns button{flex:1;min-width:88px}
+.btns .yes{border-color:var(--ok);color:var(--ok);font-weight:700}
+.btns .no{border-color:var(--bad);color:var(--bad);font-weight:700}
+.ctl{display:flex;flex-direction:column;gap:10px}
+.ctl button{width:100%;text-align:left;font-weight:600}
+.prow{display:flex;gap:8px;align-items:flex-start;padding:10px 4px;border-top:1px solid var(--line);min-height:44px;cursor:pointer}
+.prow .t{color:var(--mute);flex:none}
+.prow .ic{flex:none;width:1.5em;text-align:center}
+.prow .tx{flex:1;min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.prow.open .tx{display:block}
+.prow b{margin-right:6px}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--grey);vertical-align:middle}
+.dot.t1{background:var(--ok)}
+.dot.t0{background:var(--bad)}
+#wrap{flex:1;position:relative;min-height:0}
+#log{height:100%;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:6px 14px}
+.ln{padding:5px 8px;margin:2px 0;border-radius:8px;overflow-wrap:anywhere;word-break:break-word}
+.ln .t{color:var(--mute);margin-right:6px}
+.ln .n{font-weight:700;margin-right:6px;color:hsl(var(--h),70%,var(--l))}
+.ln.boss{background:var(--boss);border-left:4px solid var(--bossline)}
+.ln.ment{background:var(--mention);border-left:4px solid var(--acc)}
+.ln.raw{color:var(--mute)}
+#jump{position:absolute;right:14px;bottom:10px;border-radius:22px;background:var(--acc);color:#fff;border:0;box-shadow:0 2px 8px #0006}
+#send{border-top:1px solid var(--line);background:var(--card);padding:8px 14px}
+#row{display:flex;gap:8px;align-items:flex-end}
+#txt{flex:1;min-height:44px;max-height:140px;resize:none;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+#go{background:var(--acc);color:#fff;border:0;font-weight:700;min-width:84px;min-height:48px}
+#note{min-height:1.4em;color:var(--mute);margin-top:4px}
+#note.err{color:var(--bad)}
+#tabs{display:flex;border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{flex:1;border:0;border-radius:0;background:transparent;min-height:56px;font-weight:700;color:var(--mute);position:relative;border-top:3px solid transparent}
+#tabs button.on{color:var(--acc);border-top-color:var(--acc)}
+#badge{display:inline-block;min-width:24px;height:24px;line-height:24px;border-radius:12px;background:var(--bad);color:#fff;font-size:17px;font-weight:700;text-align:center;margin-left:6px;padding:0 6px}
+#toast{position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:30;background:var(--fg);color:var(--bg);border-radius:12px;padding:12px 14px;font-weight:600;box-shadow:0 4px 16px #0008;overflow-wrap:anywhere}
+#toast.err{background:var(--bad);color:#fff}
+#shade{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+#sheet{width:100%;max-width:560px;max-height:88dvh;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+#sbody{overflow-y:auto;margin-bottom:12px;overflow-wrap:anywhere;-webkit-overflow-scrolling:touch}
+#sbtn{display:flex;gap:10px}
+#sbtn button{flex:1}
+#sheet textarea{width:100%;min-height:110px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.banner{font-weight:700;margin-bottom:10px}
+.pl{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.pl i{flex:none;width:1.2em;text-align:center;font-style:normal}
+.pl span{min-width:0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<main id="views">
+<section id="v-now" class="view on" aria-label="Now">
+  <div id="card" class="card unk">
+    <div class="q">Are they working?</div>
+    <div id="big" class="big">Checking...</div>
+    <div id="head" class="head"></div>
+    <div id="reason" class="reason"></div>
+    <div id="jobs"></div>
+    <div id="facts" class="facts" hidden></div>
+    <div id="upd" class="mute"></div>
+  </div>
+  <div id="needs" class="card"></div>
+  <div class="card">
+    <h2>Controls</h2>
+    <div class="ctl">
+      <button id="b-nudge">Get them moving</button>
+      <button id="b-pause">Pause lead jobs</button>
+      <button id="b-plan">Today's plan</button>
+    </div>
+  </div>
+  <div id="hint" class="card" hidden>
+    <div>Tip: Share, then Add to Home Screen, to open this like an app.</div>
+    <div class="btns" style="margin-top:10px"><button id="hint-x">Got it</button></div>
+  </div>
+</section>
+<section id="v-prog" class="view" aria-label="Progress">
+  <h2>Progress</h2>
+  <p class="mute" style="margin-top:0">Only merges, finished items, blockers and test results. Everything else is in Chat.</p>
+  <div id="plist"></div>
+</section>
+<section id="v-chat" class="view" aria-label="Chat">
+  <div id="wrap"><div id="log"></div><button id="jump" hidden>Jump to latest</button></div>
+  <div id="send">
+    <div id="row"><textarea id="txt" rows="1" placeholder="Write to the war room" aria-label="Message"></textarea><button id="go">Send</button></div>
+    <div id="note"></div>
+  </div>
+</section>
+</main>
+<nav id="tabs" role="tablist">
+  <button id="t-now" class="on" role="tab" data-tab="now">Now<span id="badge" hidden></span></button>
+  <button id="t-prog" role="tab" data-tab="prog">Progress</button>
+  <button id="t-chat" role="tab" data-tab="chat">Chat</button>
+</nav>
+<div id="shade" hidden><div id="sheet" role="dialog" aria-modal="true"><div id="stitle" class="banner"></div><div id="sbody"></div><div id="sbtn"></div></div></div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined&&text!==null)e.textContent=text;return e;}
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){}return null;}
+function clock(){var d=new Date(),p=function(x){return (x<10?'0':'')+x};return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());}
+function ago(n){n=Math.round(+n);if(!(n>=0))return 'a while ago';return n<1?'just now':n+' min ago';}
+
+/* ---- network ---- */
+var reloaded=false;
+function expired(){
+  if(reloaded)return;reloaded=true;
+  var last=0;try{last=+sessionStorage.getItem('wr_reload')||0;}catch(e){}
+  if(Date.now()-last<20000)return;
+  try{sessionStorage.setItem('wr_reload',String(Date.now()));}catch(e){}
+  location.reload();
+}
+function api(path,opts){
+  opts=opts||{};opts.cache='no-store';opts.credentials='same-origin';
+  if(opts.method==='POST'){opts.headers={'Content-Type':'application/json','X-Requested-With':'warroom'};}
+  return fetch(path,opts).then(function(r){
+    if(r.status===401){expired();throw new Error('auth');}
+    return r.json().then(function(j){return {ok:r.ok,status:r.status,j:j||{}};},function(){return {ok:false,status:r.status,j:{}};});
+  });
+}
+function postLine(text){return api('/api/post',{method:'POST',body:JSON.stringify({text:text})});}
+
+/* ---- loops ---- */
+function makeLoop(fn,ms,on){
+  var t=null,busy=false;
+  function arm(){clearTimeout(t);t=null;if(on())t=setTimeout(go,ms());}
+  function go(){t=null;if(!on()||busy)return;busy=true;
+    Promise.resolve().then(fn).catch(function(){}).then(function(){busy=false;arm();});}
+  return {kick:function(){clearTimeout(t);t=null;if(on()&&!busy)go();else arm();}};
+}
+
+/* ---- toast and sheet ---- */
+var toastT=null;
+function toast(msg,err){
+  var t=$('toast');t.textContent=msg;t.className=err?'err':'';t.hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true;},7000);
+}
+var closeSheet=function(){};
+function openSheet(title,body,buttons){
+  $('stitle').textContent=title;
+  var sb=$('sbody');sb.replaceChildren(body);
+  var bb=$('sbtn');bb.replaceChildren();
+  var shade=$('shade');
+  function close(){shade.hidden=true;}
+  closeSheet=close;
+  buttons.forEach(function(b){
+    var x=el('button',b.pri?'pri':'',b.label);
+    x.addEventListener('click',function(){b.fn(close,x);});
+    bb.appendChild(x);
+  });
+  shade.hidden=false;
+}
+$('shade').addEventListener('click',function(e){if(e.target===$('shade'))closeSheet();});
+function confirmSheet(title,text,okLabel,run){
+  openSheet(title,el('div','',text),[
+    {label:'Cancel',fn:function(c){c();}},
+    {label:okLabel||'OK',pri:true,fn:function(c){c();run();}}
+  ]);
+}
+
+/* ---- tabs ---- */
+var tab='now';
+var TABS={now:'v-now',prog:'v-prog',chat:'v-chat'};
+function showTab(name){
+  if(!TABS[name])name='now';
+  tab=name;store('wr_tab',name);
+  Object.keys(TABS).forEach(function(k){
+    $(TABS[k]).className='view'+(k===name?' on':'');
+    $('t-'+k).className=k===name?'on':'';
+    $('t-'+k).setAttribute('aria-selected',k===name?'true':'false');
+  });
+  if(name==='chat'){size=null;if(atBottom)logEl.scrollTop=logEl.scrollHeight;}
+  syncLoops();
+}
+Array.prototype.forEach.call(document.querySelectorAll('#tabs button'),function(b){
+  b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'));});
+});
+
+/* ---- Now: overview ---- */
+var lastO=null,fails=0,sent={};
+function fact(box,label,value,cls){
+  var d=el('div','');d.appendChild(el('span','mute',label+': '));
+  d.appendChild(el('span',cls||'',value));box.appendChild(d);
+}
+function renderCard(){
+  var o=lastO,stale=fails>=2,s=(o&&o.status)||{};
+  var v=s.verdict==='yes'||s.verdict==='no'?s.verdict:'unk';
+  if(stale||!o)v='unk';
+  $('card').className='card '+v;
+  var big=$('big');
+  if(stale)big.textContent="Can't reach the Mac right now";
+  else if(!o)big.textContent='Checking...';
+  else big.textContent=v==='yes'?'Yes':(v==='no'?'No':'Could not check');
+  $('head').textContent=stale||!o?'':(s.headline||'');
+  $('reason').textContent=stale||!o?'':(s.reason||'');
+  var jobs=$('jobs');jobs.replaceChildren();
+  var facts=$('facts');facts.replaceChildren();
+  if(o){
+    (s.jobs||[]).forEach(function(j){
+      var d=el('div','job');
+      var line=(j.who||'Job')+' on '+(j.branch||'?')+' since '+(j.since||'?')+' ('+ago(j.since_mins)+'). Last change '+ago(j.idle_mins)+'.';
+      d.appendChild(el('div','',line));
+      if(j.state==='frozen')d.appendChild(el('div','bad','It looks stuck.'));
+      if(j.last_line){
+        var l=j.last_line,ll=el('div','ll',l.time+' '+l.name+': '+l.text);
+        ll.addEventListener('click',function(){ll.classList.toggle('open');});
+        d.appendChild(ll);
+      }
+      jobs.appendChild(d);
+    });
+    var p=s.pause||{},c=s.checked||{};
+    if(s.last_merge)fact(facts,'Last merge',s.last_merge.time+' - '+s.last_merge.text);
+    else fact(facts,'Last merge','none found');
+    if(s.lead_today)fact(facts,'Lead jobs today',s.lead_today.used+' of '+s.lead_today.max);
+    if(c.disk===false)fact(facts,'Free disk','could not check','mute');
+    else if(typeof s.disk_free_gb==='number')fact(facts,'Free disk',s.disk_free_gb.toFixed(1)+' GB'+(p.disk_low?' (low)':''),p.disk_low?'bad':'');
+    fact(facts,'Night pause',p.night?'on until 07:00':'off');
+    fact(facts,'Paused by you',p.lead_off?'yes':'no');
+    if(p.agy_off)fact(facts,'Antigravity','off for the week');
+    if(p.usage_limit_until)fact(facts,'Usage-limit pause','until '+p.usage_limit_until);
+    facts.hidden=false;
+  }else facts.hidden=true;
+  $('upd').textContent=o?'Updated '+(o.as_of||clock()):'';
+  $('b-pause').textContent=(s.pause&&s.pause.lead_off)?'Resume lead jobs':'Pause lead jobs';
+}
+function renderNeeds(){
+  var box=$('needs');box.replaceChildren();
+  var n=(lastO&&lastO.needs)||{items:[]},items=n.items||[];
+  var b=$('badge');
+  if(items.length){b.textContent=String(items.length);b.hidden=false;}else b.hidden=true;
+  box.appendChild(el('h2','','Needs you'));
+  if(!items.length)box.appendChild(el('div','','Nothing is waiting for you.'));
+  items.forEach(function(it){
+    var d=el('div','item');
+    d.appendChild(el('div','who',(it.name||'')+' at '+(it.time||'')));
+    d.appendChild(el('div','txt',it.text||''));
+    var key=(it.id||'')+'|'+(it.time||'');
+    if(sent[key]){d.appendChild(el('div','ok','Sent: '+sent[key]));}
+    else{
+      var r=el('div','btns'),y=el('button','yes','Yes'),no=el('button','no','No'),rp=el('button','','Reply');
+      y.addEventListener('click',function(){answer(it,key,'Yes',[y,no,rp]);});
+      no.addEventListener('click',function(){answer(it,key,'No',[y,no,rp]);});
+      rp.addEventListener('click',function(){replySheet(it);});
+      r.appendChild(y);r.appendChild(no);r.appendChild(rp);d.appendChild(r);
+    }
+    box.appendChild(d);
+  });
+  if(n.hidden_older>0)box.appendChild(el('div','mute',n.hidden_older+(n.hidden_older===1?' older question was':' older questions were')+' probably answered.'));
+  if(n.note)box.appendChild(el('div','mute',n.note));
+}
+function answer(it,key,word,btns){
+  btns.forEach(function(x){x.disabled=true;});
+  postLine('Re "'+it.quote+'": '+word).then(function(r){
+    if(r.ok){sent[key]=word;toast('Sent');renderNeeds();overview.kick();}
+    else{toast((r.j&&r.j.error)||'Could not send. Try again.',true);btns.forEach(function(x){x.disabled=false;});}
+  }).catch(function(e){
+    if(e.message!=='auth')toast('Could not reach the Mac. Try again.',true);
+    btns.forEach(function(x){x.disabled=false;});
+  });
+}
+function replySheet(it){
+  var ta=el('textarea');ta.value='Re "'+it.quote+'": ';ta.setAttribute('aria-label','Your reply');
+  var body=el('div','');body.appendChild(el('div','mute',(it.text||'').slice(0,300)));body.appendChild(ta);
+  openSheet('Reply',body,[
+    {label:'Cancel',fn:function(c){c();}},
+    {label:'Send',pri:true,fn:function(c,btn){
+      var v=ta.value.trim();if(!v)return;
+      btn.disabled=true;
+      postLine(v).then(function(r){
+        if(r.ok){c();toast('Sent');overview.kick();}
+        else{toast((r.j&&r.j.error)||'Could not send. Try again.',true);btn.disabled=false;}
+      }).catch(function(e){if(e.message!=='auth')toast('Could not reach the Mac. Try again.',true);btn.disabled=false;});
+    }}
+  ]);
+  ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
+}
+function getOverview(){
+  return api('/api/overview').then(function(r){
+    if(!r.ok||!r.j||!r.j.status)throw new Error('bad');
+    lastO=r.j;fails=0;renderCard();renderNeeds();
+  }).catch(function(e){
+    if(e.message==='auth')return;
+    fails++;if(fails>=2)renderCard();
+  });
+}
+
+/* ---- Now: controls ---- */
+function control(action){
+  var btns=[$('b-nudge'),$('b-pause')];
+  btns.forEach(function(b){b.disabled=true;});
+  api('/api/control',{method:'POST',body:JSON.stringify({action:action})}).then(function(r){
+    var msg=(r.j&&(r.j.message||r.j.error))||(r.ok?'Done.':'That did not work.');
+    toast(msg,!(r.ok&&r.j.ok!==false));
+  }).catch(function(e){if(e.message!=='auth')toast('Could not reach the Mac. Try again.',true);})
+  .then(function(){btns.forEach(function(b){b.disabled=false;});overview.kick();});
+}
+$('b-nudge').addEventListener('click',function(){
+  confirmSheet('Get them moving?','This posts a nudge in the war room and starts a lead job right now, if the limits allow.','OK',function(){control('nudge');});
+});
+$('b-pause').addEventListener('click',function(){
+  var off=lastO&&lastO.status&&lastO.status.pause&&lastO.status.pause.lead_off;
+  if(off)confirmSheet('Resume lead jobs?','New lead jobs will start by themselves again within a few minutes.','OK',function(){control('resume');});
+  else confirmSheet('Pause lead jobs?','No new lead jobs will start until you resume. A job that is already running carries on.','OK',function(){control('pause');});
+});
+$('b-plan').addEventListener('click',function(){
+  var b=$('b-plan');b.disabled=true;
+  api('/api/plan').then(function(r){
+    if(!r.ok)throw new Error('bad');
+    var j=r.j,body=el('div','');
+    if(j.banner)body.appendChild(el('div','banner',j.banner));
+    var items=j.items||[];
+    if(!items.length)body.appendChild(el('div','mute','The plan is empty.'));
+    items.forEach(function(it){
+      var d=el('div','pl');
+      d.appendChild(el('i',it.done?'ok':'mute',it.done?'✓':'•'));
+      d.appendChild(el('span','',it.text||''));
+      body.appendChild(d);
+    });
+    if(j.updated)body.appendChild(el('div','mute','Updated '+j.updated));
+    openSheet("Today's plan",body,[{label:'Close',pri:true,fn:function(c){c();}}]);
+  }).catch(function(e){if(e.message!=='auth')toast('Could not reach the Mac. Try again.',true);})
+  .then(function(){b.disabled=false;});
+});
+
+/* ---- Progress ---- */
+var lastProg='';
+var ICON={merge:'🔀',done:'✅',blocker:'⛔'};
+function getProgress(){
+  return api('/api/progress?n=60').then(function(r){
+    if(!r.ok)throw new Error('bad');
+    var raw=JSON.stringify(r.j.items||[]);
+    if(raw===lastProg)return;
+    lastProg=raw;
+    var list=$('plist'),items=r.j.items||[];
+    list.replaceChildren();
+    if(!items.length){list.appendChild(el('div','mute','Nothing to show yet. Merges, finished items, blockers and test results will appear here.'));return;}
+    items.forEach(function(it){
+      var d=el('div','prow');
+      d.appendChild(el('span','t',it.time||''));
+      var ic=el('span','ic');
+      if(it.kind==='test'){ic.appendChild(el('span','dot'+(it.ok===true?' t1':(it.ok===false?' t0':''))));}
+      else ic.textContent=ICON[it.kind]||'•';
+      d.appendChild(ic);
+      var tx=el('span','tx');tx.appendChild(el('b','',it.name||''));tx.appendChild(document.createTextNode(it.text||''));
+      d.appendChild(tx);
+      d.addEventListener('click',function(){d.classList.toggle('open');});
+      list.appendChild(d);
+    });
+  }).catch(function(e){
+    if(e.message==='auth')return;
+    if(!lastProg){var l=$('plist');l.replaceChildren(el('div','bad','Could not reach the Mac. Trying again...'));}
+  });
+}
+
+/* ---- Chat ---- */
+var logEl=$('log'),jump=$('jump'),txt=$('txt'),go=$('go'),note=$('note');
+var size=null,atBottom=true;
+var LINE=/^\[(\d{1,2}:\d{2})\]\s+([^:\n]{1,40}):\s?([\s\S]*)$/;
+function hue(s){var h=0;for(var i=0;i<s.length;i++){h=(h*31+s.charCodeAt(i))>>>0;}return h%360;}
+function renderLog(lines){
+  var frag=document.createDocumentFragment();
+  lines.forEach(function(l){
+    var d=document.createElement('div'),m=LINE.exec(l);
+    if(!m){d.className='ln raw';d.textContent=l;frag.appendChild(d);return;}
+    var name=m[2].trim(),isBoss=name.toUpperCase()==='BOSS';
+    d.className='ln'+(isBoss?' boss':(/\bBOSS\b/i.test(m[3])?' ment':''));
+    d.style.setProperty('--h',hue(name.toUpperCase()));
+    d.appendChild(el('span','t',m[1]));d.appendChild(el('span','n',name));d.appendChild(el('span','',m[3]));
+    frag.appendChild(d);
+  });
+  var keep=logEl.scrollTop;
+  logEl.replaceChildren(frag);
+  logEl.scrollTop=atBottom?logEl.scrollHeight:keep;
+}
+function updJump(){
+  if(tab!=='chat')return;
+  atBottom=logEl.scrollHeight-logEl.scrollTop-logEl.clientHeight<80;
+  jump.hidden=atBottom;
+}
+function getChat(){
+  var q='/api/log?n=200'+(size!==null?'&since='+size:'');
+  return api(q).then(function(r){
+    if(!r.ok)throw new Error('bad');
+    if(r.j.unchanged)return;
+    size=r.j.size;renderLog(r.j.lines||[]);updJump();
+  }).catch(function(){});
+}
+logEl.addEventListener('scroll',updJump,{passive:true});
+jump.addEventListener('click',function(){atBottom=true;logEl.scrollTop=logEl.scrollHeight;updJump();});
+function say(msg,err){note.textContent=msg;note.className=err?'err':'';}
+function grow(){txt.style.height='auto';txt.style.height=Math.min(txt.scrollHeight+2,140)+'px';}
+txt.addEventListener('input',grow);
+function sendMsg(){
+  var v=txt.value.trim();
+  if(!v){say('Type a message first.',true);return;}
+  go.disabled=true;say('Sending...');
+  postLine(v).then(function(r){
+    if(r.ok){txt.value='';grow();say('Sent');atBottom=true;size=null;chat.kick();}
+    else say((r.j&&r.j.error)||'Could not send. Try again.',true);
+  }).catch(function(e){if(e.message!=='auth')say('Could not reach the Mac. Your message is still in the box.',true);})
+  .then(function(){go.disabled=false;});
+}
+go.addEventListener('click',sendMsg);
+var desktop=window.matchMedia&&window.matchMedia('(pointer:fine)').matches;
+txt.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&desktop){e.preventDefault();sendMsg();}
+});
+
+/* ---- start ---- */
+var overview=makeLoop(getOverview,function(){return fails>0?6000:15000;},function(){return !document.hidden;});
+var progress=makeLoop(getProgress,function(){return 15000;},function(){return !document.hidden&&tab==='prog';});
+var chat=makeLoop(getChat,function(){return 3000;},function(){return !document.hidden&&tab==='chat';});
+function syncLoops(){overview.kick();progress.kick();chat.kick();}
+document.addEventListener('visibilitychange',function(){if(!document.hidden){size=null;syncLoops();}});
+
+var standalone=(navigator.standalone===true)||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);
+var ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(!standalone&&ios&&store('wr_hint')!=='1')$('hint').hidden=false;
+$('hint-x').addEventListener('click',function(){store('wr_hint','1');$('hint').hidden=true;});
+
+renderCard();renderNeeds();
+showTab(store('wr_tab')||'now');
+})();
+</script>
+</body>
+</html>

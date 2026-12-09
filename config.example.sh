@@ -33,16 +33,44 @@ BUILDER_STOP_NEAR=45          # told to stop and leave a handoff note near this 
 PLANNER_MAX_TURNS=20          # Opus planner cap
 
 # --- Watchdog -----------------------------------------------------------------
-AGY_STALE=1800                # orchestrator "frozen" = alive but no output for 30 min
-CLAUDE_STALE=2700             # builder job "frozen" = no file changes for 45 min
-BOSS_WAIT=120                 # seconds an owner message waits before a quick reply is sent
-CHECK_EVERY=300               # seconds between orchestrator / builder health checks
-MAX_RELAUNCH=8                # max orchestrator relaunches per day
-QUOTA_PAUSE=1800              # wait this long after a quota message before relaunching
+AGY_STALE="${AGY_STALE:-1800}"                # orchestrator "frozen" = alive but no output for 30 min
+CLAUDE_STALE="${CLAUDE_STALE:-2700}"             # builder job "frozen" = no file changes for 45 min
+BOSS_WAIT="${BOSS_WAIT:-120}"                 # seconds an owner message waits before a quick reply is sent
+CHECK_EVERY="${CHECK_EVERY:-300}"               # seconds between orchestrator / builder health checks
+MAX_RELAUNCH="${MAX_RELAUNCH:-8}"                # max orchestrator relaunches per day
+QUOTA_PAUSE="${QUOTA_PAUSE:-1800}"              # wait this long after a quota message before relaunching
+
+# --- Auto-unstick (watchdog.sh) ---------------------------------------------------
+# 1) A test/build run started by a builder job that runs longer than STUCK_TEST_SECS is stopped (only that process; the job carries on).
+STUCK_TEST_SECS="${STUCK_TEST_SECS:-900}"           # 15 min. A planned longer run: put a line in LONG_RUN_OK  ("<branch-or-text> <minutes>", see README)
+[ -n "${STUCK_TEST_REGEX:-}" ] || STUCK_TEST_REGEX='/target/.*/deps/[^/ ]+-[0-9a-f]{16}( |$)|(^|/)(pytest|jest|vitest)( |$)|(^| |/)(cargo|npm|yarn|pnpm|make|gradle|ctest) (test|build)( |$)'
+# 2) A LEAD job (branch starts with LEAD_PREFIX) with no file changes for CLAUDE_STALE seconds (45 min) and nothing running under it is ended.
+#    Switch off: touch FROZEN_KILL_OFF in the war-room folder.
+LEAD_PREFIX="${LEAD_PREFIX:-lead/}"
+
+# --- Lead loop (claude-lead.sh, run every minute by watchdog.sh) --------------------
+LEAD_MAX_DAY="${LEAD_MAX_DAY:-100}"              # at most this many lead jobs started per day
+LEAD_MIN_GAP="${LEAD_MIN_GAP:-60}"               # seconds between two starts (an owner message skips only the gap)
+LEAD_PAUSE_SECS="${LEAD_PAUSE_SECS:-3600}"          # no new lead jobs for this long after a usage-limit message from the builder
+LEAD_MIN_FREE_GB="${LEAD_MIN_FREE_GB:-8}"            # no new job below this much free disk
+LEAD_PROMPT="${LEAD_PROMPT:-prompts/lead-job.md}"   # the prompt a lead job starts with (you write it; see prompts/lead-job.example.md)
+# Pause by hand: touch LEAD_OFF in the war-room folder (resume: rm it).
+
+# --- Direct answers to the owner (quick-reply.sh) ------------------------------------
+# A command that reads a prompt on stdin and prints an answer: any cheap model. Default = gemini-ask.sh (Gemini API).
+ASK_CMD="${ASK_CMD:-gemini-ask.sh}"
+GEMINI_MODEL="${GEMINI_MODEL:-gemini-flash-lite-latest}"
+GEMINI_KEY_FILE="${GEMINI_KEY_FILE:-$HOME/.awr/gemini-key}"     # you create this file (one line, the key). It is never in the repo and never printed.
+
+# --- Phone web page (webui/) ----------------------------------------------------------
+WEBUI_PORT="${WEBUI_PORT:-8787}"
+WEBUI_PASSWORD_FILE="${WEBUI_PASSWORD_FILE:-$HOME/.awr/webui-password}"   # you create this file (one line). If missing, the page runs with NO login (local tests only)
+WEBUI_BOOKMARK_URL="${WEBUI_BOOKMARK_URL:-https://warroom-bookmark.YOUR-SUBDOMAIN.workers.dev/update}"   # placeholder: your Cloudflare Worker; leave as is for no bookmark
+WEBUI_BOOKMARK_SECRET_FILE="${WEBUI_BOOKMARK_SECRET_FILE:-$HOME/.awr/bookmark-secret}"   # you create this file; the Worker checks it
 
 # --- Night shutdown -----------------------------------------------------------
-NIGHT_START=2255              # HHMM. Only acts between NIGHT_START and NIGHT_END
-NIGHT_END=0700
+NIGHT_START="${NIGHT_START:-2255}"              # HHMM. Only acts between NIGHT_START and NIGHT_END
+NIGHT_END="${NIGHT_END:-0700}"
 QUIET_CHECKS=3                # consecutive quiet checks (10 min apart) before shutdown
 QUIET_INITIAL_SLEEP=1200      # grace period after start
 

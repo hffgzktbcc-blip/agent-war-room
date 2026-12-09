@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0f14">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<title>War room - sign in</title>
+<style>
+:root{--bg:#0e1116;--fg:#e6edf3;--mute:#8b949e;--card:#161b22;--line:#30363d;--acc:#2f81f7;--bad:#f85149}
+@media (prefers-color-scheme:light){:root{--bg:#f6f8fa;--fg:#1f2328;--mute:#59636e;--card:#fff;--line:#d1d9e0;--acc:#0969da;--bad:#cf222e}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font:17px/1.4 -apple-system,system-ui,sans-serif}
+body{display:flex;align-items:center;justify-content:center;min-height:100dvh;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+form{width:100%;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+h1{font-size:22px;margin:0 0 14px}
+input,button{width:100%;min-height:48px;font:inherit;border-radius:10px;border:1px solid var(--line);padding:0 14px}
+input{background:var(--bg);color:var(--fg)}
+button{margin-top:12px;background:var(--acc);color:#fff;border:0;font-weight:600}
+button:disabled{opacity:.6}
+#msg{min-height:1.4em;margin:10px 0 0;color:var(--bad)}
+</style>
+</head>
+<body>
+<form id="f">
+<h1>War room</h1>
+<input id="pw" type="password" name="password" autocomplete="current-password" placeholder="Password" required autofocus>
+<button id="go" type="submit">Sign in</button>
+<p id="msg" role="alert"></p>
+</form>
+<script>
+(function(){
+var f=document.getElementById('f'),pw=document.getElementById('pw'),go=document.getElementById('go'),msg=document.getElementById('msg');
+f.addEventListener('submit',function(e){
+  e.preventDefault();
+  go.disabled=true;msg.textContent='';
+  fetch('/login',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'warroom'},body:JSON.stringify({password:pw.value})})
+  .then(function(r){
+    if(r.ok){location.href='/';return;}
+    msg.textContent=r.status===429?'Too many tries. Wait a minute and try again.':'That password is not right. Try again.';
+    go.disabled=false;pw.select();
+  }).catch(function(){msg.textContent='Could not reach the server. Try again.';go.disabled=false;});
+});
+})();
+</script>
+</body>
+</html>
