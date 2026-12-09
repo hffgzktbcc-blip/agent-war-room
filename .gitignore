@@ -14,3 +14,23 @@ TODAY-PLAN.md
 learner/data/
 .DS_Store
 __pycache__/
+# local secrets and run state (never commit)
+.webui-password
+.bookmark-secret
+.gemini-key
+.relay-tokens
+.awr/
+LEAD_OFF
+LONG_RUN_OK
+FROZEN_KILL_OFF
+AGY_OFF
+webui/.secret
+webui/CURRENT_URL
+webui/bookmark.synced
+webui/server.pid
+webui/server.lock
+webui/tunnel.pid
+webui/tunnel.lock/
+webui/.tunnel-backoff
+webui/TUNNEL_OFF
+prompts/lead-job.md

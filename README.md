@@ -33,6 +33,32 @@ to work like a team instead of one expensive chat that runs all day.
   notifications, write an evening digest with the cheap model.
 - **Optional learner** (`learner/`): grows a rulebook from lessons agents tag in the war room.
 
+## What's new (Dec 2026)
+
+Plain English, newest ideas first:
+
+1. **The watchdog now unsticks things by itself.** If a test or build that a builder job started has been running for more than 15
+   minutes, the watchdog stops that one process (the job carries on and sees a failed command). For a planned long run, add a line to a
+   file called `LONG_RUN_OK`, for example `lead/20261209-1146 70` (70 minutes; lines with a date and time expire after 3 hours). A *lead*
+   job that has shown no file changes for 45+ minutes and has nothing running under it is ended so a fresh one can start. Switch that
+   off by creating a file called `FROZEN_KILL_OFF`. Settings: `STUCK_TEST_SECS`, `STUCK_TEST_REGEX`, `CLAUDE_STALE`, `LEAD_PREFIX`.
+2. **You get a real answer when you write in the war room.** A line from you is only counted as answered by a real reply (not by an
+   agent that happens to mention you). After about 2 minutes `quick-reply.sh` answers your actual question first, in plain words, then
+   adds a short status line. If you gave an instruction ("make this top priority") it is queued for the next lead job; if it needs a
+   decision only a human can make, it says "This needs a decision: ...". It never posts the same reply twice in a row, and if the model
+   is down it says so honestly. At the same time, if no lead job is running, one is started right away (the daily cap, the night
+   block, the disk check and the pause flags still apply).
+3. **The lead loop has settings.** `claude-lead.sh` starts at most `LEAD_MAX_DAY` jobs a day (default 100), waits `LEAD_MIN_GAP`
+   seconds between starts (default 60), and pauses for `LEAD_PAUSE_SECS` (default 1 hour) after the builder says it hit a usage
+   limit. Pause by hand: create a file called `LEAD_OFF`.
+4. **A web page for your phone** (`webui/`): read what the agents are doing, see questions waiting for you, answer from your phone.
+   It sits behind a password from a local file you create and a free Cloudflare tunnel that restarts itself when it dies. See
+   `webui/README.md`. Nothing secret is in this repo: the password, the bookmark secret and the Gemini key are local files you make.
+5. **Quick-reply model.** The default is a cheap Gemini call (`gemini-ask.sh`, key in a local file). Point `ASK_CMD` at any script that
+   reads a prompt on stdin and prints an answer to use another model.
+
+Run all the tests: `tests/quick-reply-test.sh`, `tests/unstick-test.sh`, `cd webui && /usr/bin/python3 -m unittest -v`, `zsh webui/test_tunnel.sh`.
+
 ## The cost-saving rules
 
 1. **Capped, fresh Sonnet runs.** Every builder run is a new session with a hard turn cap. Long
@@ -81,10 +107,15 @@ Test the shutdown safely first:
 
 ```
 config.example.sh      all settings (copy to config.sh)
-lib.sh                 loads config.sh, else config.example.sh
+lib.sh                 loads config.example.sh defaults, then your config.sh
 claude-job.sh          builder: fresh Sonnet job (T3 or `claude -p` fallback)
 opus-plan.sh           planner: read-only Opus, 20 turns
-watchdog.sh            restart frozen agents, quick replies to you
+watchdog.sh            restart frozen agents, unstick runaway tests / frozen lead jobs, answer you
+claude-lead.sh         starts ONE capped lead job per minute-check (daily cap, gap, night, disk, pause flags)
+quick-reply.sh         direct answer to an owner line (default model call: gemini-ask.sh)
+gemini-ask.sh          cheap Gemini call, key from a local file
+webui/                 phone page (server.py, index.html, login.html, start.sh, tunnel.sh, tests, README)
+tests/                 quick-reply-test.sh, unstick-test.sh
 agent-activity.sh      working-vs-frozen detection (sourced by the others)
 wake.sh                start watchdog + plain status
 quiet-shutdown.sh      night shutdown when all quiet
@@ -114,6 +145,10 @@ that part was tied to one project, so it is only described here: keep a weight p
 when a probe finds a bug, pick the next probe by weight, and post every catch to the war room.
 
 ## Safety / privacy
+
+Local files you create and never commit (all gitignored): `config.sh`, `~/.awr/webui-password`, `~/.awr/bookmark-secret`,
+`~/.awr/gemini-key`, `LEAD_OFF`, `LONG_RUN_OK`, `FROZEN_KILL_OFF`.
+
 
 - **Never commit keys.** `config.sh`, `*.key`, `.*-key`, `*token*`, `.relay-tokens`, `.env`, logs,
   state folders, your `TODAY-PLAN.md`, inbox and learner data are all in `.gitignore`.
