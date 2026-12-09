@@ -1,0 +1,128 @@
+# Agent War Room
+
+A small, copy-and-paste toolkit for running **several AI agents as one team** on a Mac, without
+burning through your Claude usage limits.
+
+It is built around one person's real setup: **Claude** (Opus plans, Sonnet builds) plus
+**Antigravity** (`agy`) as the orchestrator, all talking in one shared chat log called the *war room*.
+Everything is plain shell scripts and text files, so you can read all of it in ten minutes.
+
+## Who is this for?
+
+You pay for Claude (and maybe Antigravity), you keep hitting the usage cap, and you want your agents
+to work like a team instead of one expensive chat that runs all day.
+
+## What it does
+
+- **War-room chat log**: one plain text file. Agents post with `warroom/post.sh`; you type in
+  `warroom/chat.sh` (or the single-window `warroom/warroom-console.py`) and appear as `BOSS`.
+  `warroom/warroom-view.sh` is a colour live view.
+- **Planner vs builder split**: Opus only *plans* (read-only, 20-turn cap, `opus-plan.sh`). Sonnet
+  *builds* (fresh session, own git worktree, 60-turn cap, one small job per run, `claude-job.sh`).
+- **Orchestrator**: Antigravity runs the loop, reads the plan, gives orders and reviews.
+- **Watchdog** (`watchdog.sh`): a free shell loop instead of a paid babysitter. It restarts an
+  orchestrator that is alive but silent for 30+ minutes, notes frozen builder jobs, keeps the Mac awake
+  while agents work, and respects a daily relaunch cap and quota pauses.
+- **Quick replies to you**: if your message sits unanswered for about 2 minutes, the watchdog starts
+  one short run of a *cheap* model that answers in one line and notes any task in the plan.
+- **Quiet night shutdown** (`quiet-shutdown.sh`): at night, when every agent has been quiet for
+  30 minutes, post a note and shut the Mac down.
+- **One "today's plan" file** (`TODAY-PLAN.md`): the single instruction file every relaunched agent
+  reads, so nothing restarts with a stale prompt. Edit this file, not old prompts.
+- **Job queues** (`night-queue.sh`, `team-helpers.sh`): run the planner's jobs one at a time, send Mac
+  notifications, write an evening digest with the cheap model.
+- **Optional learner** (`learner/`): grows a rulebook from lessons agents tag in the war room.
+
+## The cost-saving rules
+
+1. **Capped, fresh Sonnet runs.** Every builder run is a new session with a hard turn cap. Long
+   conversations re-read their whole history on every step, so they get expensive.
+2. **One small job per run.** Finish, leave a handoff note, stop.
+3. **Opus plans only.** It reads and writes job prompts; it never edits code.
+4. **Cheap model for mundane work.** Reading logs, triage, quick replies and digests go to the cheap
+   model, so Claude never reads bulk output.
+5. **Never open uncapped interactive CLIs** for agent work. Use `claude -p --max-turns N`.
+6. **Watchdog instead of a paid babysitter.** A shell loop costs nothing.
+7. **Quiet shutdown at night.** No idle agents, no wasted usage, no surprise relaunch loops.
+
+## Requirements
+
+- macOS (the scripts use `stat -f`, `caffeinate`, `osascript`, `launchd`)
+- Claude Code CLI (`claude`), signed in
+- Optional: T3 Code headless server (builder jobs get their own thread and worktree; without it,
+  `claude-job.sh` falls back to `claude -p`)
+- Optional: Antigravity CLI (`agy`) for the orchestrator and cheap-model workers
+- Optional: `gh` (GitHub CLI) for merged-PR notifications
+
+## Quickstart
+
+```sh
+git clone <this repo> agent-war-room && cd agent-war-room
+cp config.example.sh config.sh        # then edit config.sh: repo path, model names, hours...
+cp examples/TODAY-PLAN.example.md TODAY-PLAN.md   # edit it for your project
+./wake.sh                             # starts the watchdog and prints a plain status
+./warroom/warroom-console.py          # open the war room and talk (needs a real terminal)
+```
+
+Useful commands:
+
+```sh
+./opus-plan.sh my-goal.md                       # planner writes builder jobs
+./claude-job.sh feat/thing prompts/job-1.md     # one builder job
+./night-queue.sh &                              # run prompts/job-1..4.md one at a time
+./quiet-shutdown.sh &                           # arm the night shutdown
+./install-launchagent.sh                        # start the watchdog at every login
+```
+
+Test the shutdown safely first:
+`QUIET_DRY_RUN=1 QUIET_IGNORE_NIGHT=1 QUIET_SKIP_INITIAL_SLEEP=1 ./quiet-shutdown.sh once`
+
+## File map
+
+```
+config.example.sh      all settings (copy to config.sh)
+lib.sh                 loads config.sh, else config.example.sh
+claude-job.sh          builder: fresh Sonnet job (T3 or `claude -p` fallback)
+opus-plan.sh           planner: read-only Opus, 20 turns
+watchdog.sh            restart frozen agents, quick replies to you
+agent-activity.sh      working-vs-frozen detection (sourced by the others)
+wake.sh                start watchdog + plain status
+quiet-shutdown.sh      night shutdown when all quiet
+night-queue.sh         planner's jobs, one at a time
+team-helpers.sh        day queue, notifications, evening digest
+install-launchagent.sh start at login (fills launchd/*.template with your $HOME)
+warroom/               post.sh, chat.sh, warroom-view.sh, warroom-console.py
+learner/               observe.py (rulebook from LESSON: lines), run_learner.sh
+examples/              TODAY-PLAN.example.md
+prompts/               your job prompts (planner output)
+```
+
+```
+        you (BOSS) ---> war-room log <--- orchestrator (agy)
+                            ^   ^              |
+          watchdog ---------+   +-- builder (Sonnet jobs) <-- planner (Opus)
+   (restart, quick reply, shutdown)
+```
+
+## The learner (optional)
+
+`learner/observe.py` scans the war room for lines like `LESSON: [signals] reset the handler first`,
+de-duplicates them and writes `learner/data/PLAYBOOK.md`, grouped by topic with the most frequent first.
+Agents read the playbook before similar work. The original setup also had an adaptive fuzzer that
+spent more test runs on the topics that had caught the most bugs and saved the traces for training;
+that part was tied to one project, so it is only described here: keep a weight per topic, bump it
+when a probe finds a bug, pick the next probe by weight, and post every catch to the war room.
+
+## Safety / privacy
+
+- **Never commit keys.** `config.sh`, `*.key`, `.*-key`, `*token*`, `.relay-tokens`, `.env`, logs,
+  state folders, your `TODAY-PLAN.md`, inbox and learner data are all in `.gitignore`.
+- Keep API keys outside the repo (for example in your keychain).
+- The scripts start agents with `--dangerously-skip-permissions` so they can run unattended. Only point
+  them at a repo you can afford to have changed, use a separate worktree, and protect your main branch.
+- The night shutdown really powers the Mac off. Dry-run it first.
+- Review everything before you publish your own war-room log: it can contain project details.
+
+## License
+
+MIT, see `LICENSE`.

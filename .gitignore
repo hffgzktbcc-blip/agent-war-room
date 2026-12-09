@@ -1,0 +1,16 @@
+config.sh
+*.log
+*.key
+.*-key
+*token*
+.relay-tokens
+.env
+.watchdog-state/
+.helpers-state/
+.watchdog-test/
+logs/
+inbox/
+TODAY-PLAN.md
+learner/data/
+.DS_Store
+__pycache__/

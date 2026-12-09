@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.example.warroom-watchdog</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-c</string>
+    <string>__AWR_DIR__/wake.sh >/dev/null 2>&amp;1; pgrep -f '(^|/)quiet-shutdown\.sh' >/dev/null || (cd __AWR_DIR__ &amp;&amp; nohup ./quiet-shutdown.sh >/dev/null 2>&amp;1 &amp;)</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>AbandonProcessGroup</key><true/>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>__HOME__/.local/bin:__HOME__/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StandardOutPath</key><string>__AWR_DIR__/logs/watchdog-launchd.log</string>
+  <key>StandardErrorPath</key><string>__AWR_DIR__/logs/watchdog-launchd.log</string>
+</dict>
+</plist>
