@@ -2,6 +2,7 @@
 """Single-window interactive War Room viewer + BOSS chat input."""
 import curses
 import os
+import re
 import select
 import subprocess
 import sys
@@ -42,18 +43,43 @@ def load_lines(path):
         return ["(waiting for the war-room log...)"]
 
 
+# One small fixed-width (5 column, plain ASCII) face per speaker, so you can tell
+# who is talking at a glance. Keys are lower case; matching ignores case.
+SPRITES = {
+    OWNER.lower(): r"\(o)/",
+    BUILDER.lower(): "<*_*>",
+    ORCH.lower(): "/o_o\\",
+    LEAD.lower(): "[-_-]",
+    "test": "[v_v]",
+    "watchdog": "[#_#]",
+}
+DEFAULT_SPRITE = "(._.)"
+LINE_RE = re.compile(r"^(\[[0-9:]+\]) ([A-Za-z][A-Za-z -]*?):( .*|)$")
+
+# colour pair per speaker (1 red, 2 blue, 3 magenta, 4 green, 5 yellow)
+SPEAKER_COLOURS = {
+    OWNER.lower(): 1, ORCH.lower(): 2, BUILDER.lower(): 3, LEAD.lower(): 4, "test": 5,
+}
+
+
+def speaker_of(line):
+    """Lower-case speaker name of a line like '[21:40] Owner: hi', else None."""
+    m = LINE_RE.match(line)
+    return m.group(2).strip().lower() if m else None
+
+
+def add_sprite(line):
+    """Put the speaker's sprite between the time and the name. Other lines unchanged."""
+    m = LINE_RE.match(line)
+    if not m:
+        return line
+    name = m.group(2)
+    sprite = SPRITES.get(name.strip().lower(), DEFAULT_SPRITE)
+    return f"{m.group(1)} {sprite} {name}:{m.group(3)}"
+
+
 def color_for_line(line):
-    if f"] {OWNER}:" in line:
-        return 1
-    if f"] {ORCH}:" in line:
-        return 2
-    if f"] {BUILDER}" in line:
-        return 3
-    if f"] {LEAD}:" in line:
-        return 4
-    if "] TEST:" in line:
-        return 5
-    return 0
+    return SPEAKER_COLOURS.get(speaker_of(line), 0)
 
 
 def wrap_entries(lines, width):
@@ -61,6 +87,7 @@ def wrap_entries(lines, width):
     out = []
     for raw in lines:
         c = color_for_line(raw)
+        raw = add_sprite(raw)
         if not raw:
             out.append(("", c))
             continue
