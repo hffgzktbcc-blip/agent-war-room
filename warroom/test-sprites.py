@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Plain-English check of the war-room sprites. Run: python3 -I warroom/test-sprites.py"""
+import importlib.util, os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("console", os.path.join(HERE, "warroom-console.py"))
+c = importlib.util.module_from_spec(spec); spec.loader.exec_module(c)
+
+fails = 0
+def check(text, ok):
+    global fails
+    print(("YES  " if ok else "NO   ") + text)
+    fails += 0 if ok else 1
+
+check("every sprite is exactly 5 characters wide, plain ASCII",
+      all(len(s) == 5 and s.isascii() for s in list(c.SPRITES.values()) + [c.DEFAULT_SPRITE]))
+check("no two speakers share a sprite", len(set(c.SPRITES.values())) == len(c.SPRITES))
+check("the owner's line gets the owner sprite after the time",
+      c.add_sprite(f"[21:40] {c.OWNER}: hi") == f"[21:40] {c.SPRITES[c.OWNER.lower()]} {c.OWNER}: hi")
+up = c.BUILDER.upper()
+check("a speaker name in capitals still gets their sprite and colour, name kept as written",
+      c.add_sprite(f"[21:41] {up}: ok") == f"[21:41] {c.SPRITES[c.BUILDER.lower()]} {up}: ok"
+      and c.color_for_line(f"[21:41] {up}: ok") == 3)
+check("an unknown speaker gets the default face, not a crash",
+      c.add_sprite("[10:00] Someone New: hello") == "[10:00] " + c.DEFAULT_SPRITE + " Someone New: hello")
+check("a line with no speaker is left exactly as it is", c.add_sprite("plain text") == "plain text")
+check("a later 'Name:' inside the message does not change the speaker",
+      c.speaker_of(f"[21:41] {c.BUILDER}: {c.OWNER}: thanks") == c.BUILDER.lower())
+print(f"\n{'ALL CHECKS PASS' if not fails else str(fails) + ' CHECK(S) FAILED'}")
+sys.exit(1 if fails else 0)
