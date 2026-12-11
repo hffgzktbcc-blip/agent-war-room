@@ -12,7 +12,9 @@ os.makedirs(os.path.join(UNIT, ".watchdog-state"))
 U_LOG, U_POST, U_LEAD, U_ACT = [os.path.join(UNIT, n) for n in ("WARROOM.log", "post.sh", "lead.sh", "activity.sh")]
 os.environ.update(BUS_DIR=UNIT, WARROOM_LOG=U_LOG, POST_SH=U_POST, PLAN_FILE=os.path.join(UNIT, "plan.md"),
                   WEBUI_STATE_DIR=os.path.join(UNIT, "state"), LEAD_SH=U_LEAD, ACTIVITY_SH=U_ACT,
-                  WEBUI_PASSWORD_FILE=os.path.join(UNIT, "no-password"), WAKE_SH=os.path.join(UNIT, "wake.sh"))
+                  WEBUI_PASSWORD_FILE=os.path.join(UNIT, "no-password"), WAKE_SH=os.path.join(UNIT, "wake.sh"),
+                  SETUP_SH=os.path.join(HERE, "..", "setup.sh"), AWR_KEYS_DIR=os.path.join(UNIT, "keys"))
+os.makedirs(os.path.join(UNIT, "keys"), mode=0o700, exist_ok=True)
 os.environ.pop("LEAD_MAX_DAY", None)
 os.environ.pop("TEST_NOW", None)
 os.makedirs(os.path.join(UNIT, "state"))
@@ -75,6 +77,8 @@ class Base(unittest.TestCase):
         cls.lead_sh = os.path.join(cls.tmp, "lead.sh")
         cls.act_sh = os.path.join(cls.tmp, "activity.sh")
         cls.status_txt = os.path.join(cls.tmp, "status.txt")
+        cls.keys_dir = os.path.join(cls.tmp, "keys")
+        os.makedirs(cls.keys_dir, mode=0o700, exist_ok=True)
         os.makedirs(cls.wd)
         # a private copy of the server + pages, so the static files can be faked
         cls.app = os.path.join(cls.tmp, "app")
@@ -112,7 +116,8 @@ class Base(unittest.TestCase):
         cls.port = free_port()
         env = dict(os.environ, WARROOM_LOG=cls.log, POST_SH=cls.post_sh, WAKE_SH=cls.wake_sh, PLAN_FILE=cls.plan,
                    WEBUI_PORT=str(cls.port), WEBUI_PASSWORD_FILE=cls.pwfile, WEBUI_STATE_DIR=cls.state,
-                   BUS_DIR=cls.tmp, LEAD_SH=cls.lead_sh, ACTIVITY_SH=cls.act_sh)
+                   BUS_DIR=cls.tmp, LEAD_SH=cls.lead_sh, ACTIVITY_SH=cls.act_sh,
+                   SETUP_SH=os.path.join(HERE, "..", "setup.sh"), AWR_KEYS_DIR=cls.keys_dir)
         env.pop("TEST_NOW", None)
         cls.proc = subprocess.Popen([sys.executable, os.path.join(cls.app, "server.py")], env=env,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -231,6 +236,33 @@ class TestWithLogin(Base):
         for bad in ("rm", "", None, 5):
             code, _, _ = call(self.port, "POST", "/api/cmd", {"cmd": bad}, H, cookie)
             self.assertEqual(code, 400)
+
+    def test_team_endpoints(self):
+        cookie = self.login()
+        code, body, _ = call(self.port, "GET", "/api/presets", cookie=cookie)
+        self.assertEqual(code, 200)
+        ids = {p["id"] for p in js(body)["presets"]}
+        self.assertEqual(ids, {"zero-dollar", "budget", "heavyweight", "student-teacher"})
+        code, body, _ = call(self.port, "GET", "/api/setup", cookie=cookie)
+        self.assertEqual(code, 200)
+        self.assertIn("keys", js(body))
+        code, body, _ = call(self.port, "POST", "/api/preset", {"id": "zero-dollar", "dry_run": True}, H, cookie)
+        self.assertEqual(code, 200)
+        self.assertEqual(js(body)["tiers"][:1], ["oc-free"])
+        secret = "test-key-value-123"
+        code, body, _ = call(self.port, "POST", "/api/keys", {"name": "gemini-key", "value": secret}, H, cookie)
+        self.assertEqual(code, 200)
+        self.assertNotIn(secret.encode(), body)
+        path = os.path.join(self.keys_dir, "gemini-key")
+        with open(path) as f:
+            self.assertEqual(f.read().strip(), secret)
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        code, body, _ = call(self.port, "GET", "/api/setup", cookie=cookie)
+        self.assertEqual(js(body)["keys"]["gemini-key"], "set")
+        self.assertEqual(call(self.port, "POST", "/api/keys", {"name": "../evil", "value": "x"}, H, cookie)[0], 400)
+        self.assertEqual(call(self.port, "POST", "/api/preset", {"id": "nope"}, H, cookie)[0], 400)
+        with open(os.path.join(self.state, "server.log"), errors="replace") as f:
+            self.assertNotIn(secret, f.read())
 
     # ----- keep-alive regression: early returns must swallow the request body -----
     def _same_conn(self, first_req, want_first):

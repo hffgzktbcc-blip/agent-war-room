@@ -57,7 +57,8 @@ Plain English, newest ideas first:
 5. **Quick-reply model.** The default is a cheap Gemini call (`gemini-ask.sh`, key in a local file). Point `ASK_CMD` at any script that
    reads a prompt on stdin and prints an answer to use another model.
 
-Run all the tests: `tests/quick-reply-test.sh`, `tests/unstick-test.sh`, `cd webui && /usr/bin/python3 -m unittest -v`, `zsh webui/test_tunnel.sh`.
+Run all the tests: `tests/quick-reply-test.sh`, `tests/unstick-test.sh`, `tests/setup-test.sh`,
+`tests/fallback-test.sh`, `cd webui && /usr/bin/python3 -m unittest -v`, `zsh webui/test_tunnel.sh`.
 
 ## The cost-saving rules
 
@@ -103,11 +104,44 @@ Useful commands:
 Test the shutdown safely first:
 `QUIET_DRY_RUN=1 QUIET_IGNORE_NIGHT=1 QUIET_SKIP_INITIAL_SLEEP=1 ./quiet-shutdown.sh once`
 
+## Pick a team
+
+Four starter teams, from $0 to your existing Claude plan. A team sets the planner
+and builder, and which fallback tiers run when Claude is resting. Switching never
+touches your keys or your `config.sh`; a running job finishes on the old team.
+
+| Team | Cost | Planner | Builder / fallback order |
+|---|---|---|---|
+| `zero-dollar` | $0 | cheap model | free tiers only: OpenCode free, NVIDIA free, OpenRouter free, Cloudflare, Gemini Flash-Lite |
+| `budget` | about $10-20/month | cheap model | Sonnet, then free tiers, OpenCode Go, OpenRouter paid, extra Gemini, Kimi |
+| `heavyweight` | your Claude plan | Opus (read-only) | Sonnet; while resting, NVIDIA Kimi K3.1 Pro and Mistral Large 4 first |
+| `student-teacher` | $0 with GitHub Education | Copilot or cheap | GitHub Copilot CLI, then free tiers only |
+
+```sh
+./setup.sh                       # menu: pick a team, add keys, preview, apply
+./setup.sh --preset zero-dollar  # apply one team in one command
+./setup.sh --list                # list teams
+./setup.sh --status              # active team, tiers in order, keys set/missing
+./setup.sh --dry-run --preset budget   # show what would change, write nothing
+./setup.sh --undo                # go back to the previous team
+./setup.sh --custom              # copy the active team's values into config.sh to edit by hand
+```
+
+Keys are one file each in `~/.awr/`, mode 600: `gemini-key`, `openrouter-key`,
+`nvidia-key`, `opencode-key`, `cloudflare-key`, `cloudflare-account-id`. Type them
+at the hidden prompt or in the Team card on the phone page. They are never printed.
+Tiers whose key is missing are skipped. The strongest planners (Claude Opus,
+Gemini 4) are still better on the hardest planning and bugs; the free teams are
+for everyday volume at $0.
+
 ## File map
 
 ```
 config.example.sh      all settings (copy to config.sh)
-lib.sh                 loads config.example.sh defaults, then your config.sh
+lib.sh                 loads defaults, then the active team preset, then your config.sh
+setup.sh               pick/switch teams, key prompts, status, dry-run, undo, smoke test
+model-fallback-job.sh  capped builder job that walks the ordered fallback tiers
+presets/               the four starter teams and a plain-English guide
 claude-job.sh          builder: fresh Sonnet job (T3 or `claude -p` fallback)
 opus-plan.sh           planner: read-only Opus, 20 turns
 watchdog.sh            restart frozen agents, unstick runaway tests / frozen lead jobs, answer you
@@ -115,7 +149,7 @@ claude-lead.sh         starts ONE capped lead job per minute-check (daily cap, g
 quick-reply.sh         direct answer to an owner line (default model call: gemini-ask.sh)
 gemini-ask.sh          cheap Gemini call, key from a local file
 webui/                 phone page (server.py, index.html, login.html, start.sh, tunnel.sh, tests, README)
-tests/                 quick-reply-test.sh, unstick-test.sh
+tests/                 quick-reply-test.sh, unstick-test.sh, setup-test.sh, fallback-test.sh
 agent-activity.sh      working-vs-frozen detection (sourced by the others)
 wake.sh                start watchdog + plain status
 quiet-shutdown.sh      night shutdown when all quiet
@@ -147,7 +181,8 @@ when a probe finds a bug, pick the next probe by weight, and post every catch to
 ## Safety / privacy
 
 Local files you create and never commit (all gitignored): `config.sh`, `~/.awr/webui-password`, `~/.awr/bookmark-secret`,
-`~/.awr/gemini-key`, `LEAD_OFF`, `LONG_RUN_OK`, `FROZEN_KILL_OFF`.
+`~/.awr/gemini-key`, `~/.awr/openrouter-key`, `~/.awr/nvidia-key`, `~/.awr/opencode-key`, `~/.awr/cloudflare-key`,
+`~/.awr/cloudflare-account-id`, `~/.awr/active-preset`, `~/.awr/previous-preset`, `LEAD_OFF`, `LONG_RUN_OK`, `FROZEN_KILL_OFF`.
 
 
 - **Never commit keys.** `config.sh`, `*.key`, `.*-key`, `*token*`, `.relay-tokens`, `.env`, logs,
