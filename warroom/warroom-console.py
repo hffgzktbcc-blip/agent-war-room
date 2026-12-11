@@ -97,6 +97,14 @@ def wrap_entries(lines, width):
     return out
 
 
+def post_message(msg: str) -> bool:
+    """Return whether the post helper ran and exited successfully."""
+    try:
+        return subprocess.run([POST_SH, OWNER, msg], check=False).returncode == 0
+    except OSError:
+        return False
+
+
 def main(stdscr):
     curses.curs_set(1)
     curses.use_default_colors()
@@ -194,11 +202,13 @@ def main(stdscr):
         if ch in (10, 13):
             msg = "".join(buf).strip()
             if msg:
-                subprocess.run([POST_SH, OWNER, msg], check=False)
-                buf.clear()
-                cursor = 0
-                scroll_up = 0
-                status_msg = f"Posted at {time.strftime('%H:%M:%S')}!"
+                if post_message(msg):
+                    buf.clear()
+                    cursor = 0
+                    scroll_up = 0
+                    status_msg = f"Posted at {time.strftime('%H:%M:%S')}!"
+                else:
+                    status_msg = "Could not post (is warroom/post.sh working?)"
         elif ch in (curses.KEY_BACKSPACE, 127, 8):
             if cursor > 0:
                 del buf[cursor - 1]
