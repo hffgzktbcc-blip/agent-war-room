@@ -26,15 +26,30 @@ def warroom_path():
     return pathlib.Path(out)
 
 
+def load_lessons(text):
+    rows = []
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(row, dict) and all(
+            isinstance(row.get(key), str) for key in ("id", "family", "lesson")
+        ):
+            rows.append(row)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--post", action="store_true")
     args = ap.parse_args()
     DATA.mkdir(exist_ok=True)
     store = DATA / "lessons.jsonl"
-    seen = set()
-    if store.exists():
-        seen = {json.loads(l)["id"] for l in store.read_text().splitlines() if l.strip()}
+    existing = store.read_text() if store.exists() else ""
+    rows = load_lessons(existing)
+    seen = {row["id"] for row in rows}
+    needs_separator = bool(existing and not existing.endswith("\n"))
     new = 0
     log = warroom_path()
     lines = log.read_text(errors="replace").splitlines() if log.exists() else []
@@ -49,8 +64,12 @@ def main():
                 continue
             seen.add(lid)
             new += 1
-            f.write(json.dumps({"id": lid, "family": family or "general", "by": who, "lesson": text.strip()}) + "\n")
-    rows = [json.loads(l) for l in store.read_text().splitlines() if l.strip()] if store.exists() else []
+            row = {"id": lid, "family": family or "general", "by": who, "lesson": text.strip()}
+            if needs_separator:
+                f.write("\n")
+                needs_separator = False
+            f.write(json.dumps(row) + "\n")
+            rows.append(row)
     fam = collections.defaultdict(list)
     for r in rows:
         fam[r["family"]].append(r)
