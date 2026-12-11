@@ -23,6 +23,11 @@ check("a speaker name in capitals still gets their sprite and colour, name kept 
       and c.color_for_line(f"[21:41] {up}: ok") == 3)
 check("an unknown speaker gets the default face, not a crash",
       c.add_sprite("[10:00] Someone New: hello") == "[10:00] " + c.DEFAULT_SPRITE + " Someone New: hello")
+check("a speaker with a digit is recognized and gets the default face",
+      c.speaker_of("[10:00] Agent2: hi") == "agent2"
+      and c.add_sprite("[10:00] Agent2: hi") == "[10:00] " + c.DEFAULT_SPRITE + " Agent2: hi")
+check("an underscore is part of a speaker name, not of the message",
+      c.speaker_of("[10:00] Bot_1: Someone Else: hi") == "bot_1")
 check("a line with no speaker is left exactly as it is", c.add_sprite("plain text") == "plain text")
 check("a later 'Name:' inside the message does not change the speaker",
       c.speaker_of(f"[21:41] {c.BUILDER}: {c.OWNER}: thanks") == c.BUILDER.lower())
