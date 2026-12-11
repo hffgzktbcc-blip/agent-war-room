@@ -180,6 +180,9 @@ class PageFiles(unittest.TestCase):
         self.assertIn("setAttribute('aria-label','Your reply')", h)
         # bottom tab bar stays clear of the iPhone home bar
         self.assertIn("padding-bottom:env(safe-area-inset-bottom)", h)
+        # a tap answers at once and does not flash grey (no double-tap zoom delay); pinch still zooms
+        self.assertRegex(h, r"button,\s*\.ll,\s*\.prow\{[^}]*touch-action:\s*manipulation")
+        self.assertIn("-webkit-tap-highlight-color:transparent", h)
 
     def test_posts_use_required_header_and_exact_answers(self):
         self.assertIn("'X-Requested-With':'warroom'", self.html)
