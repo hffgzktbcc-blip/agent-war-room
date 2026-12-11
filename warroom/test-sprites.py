@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Plain-English check of the war-room sprites. Run: python3 -I warroom/test-sprites.py"""
 import importlib.util, os, sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("console", os.path.join(HERE, "warroom-console.py"))
@@ -31,5 +34,16 @@ check("an underscore is part of a speaker name, not of the message",
 check("a line with no speaker is left exactly as it is", c.add_sprite("plain text") == "plain text")
 check("a later 'Name:' inside the message does not change the speaker",
       c.speaker_of(f"[21:41] {c.BUILDER}: {c.OWNER}: thanks") == c.BUILDER.lower())
+with TemporaryDirectory() as tmp:
+    for name, exit_code, expected in (("success", 0, True), ("failure", 1, False),
+                                      ("missing", None, False)):
+        helper = Path(tmp) / name
+        if exit_code is not None:
+            helper.write_text(f"#!/bin/sh\nexit {exit_code}\n", encoding="utf-8")
+            helper.chmod(0o700)
+        with patch.object(c, "POST_SH", str(helper)):
+            check(f"posting with the {name} helper returns {expected}",
+                  c.post_message("a test message") is expected)
+
 print(f"\n{'ALL CHECKS PASS' if not fails else str(fails) + ' CHECK(S) FAILED'}")
 sys.exit(1 if fails else 0)
