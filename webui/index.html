@@ -99,6 +99,14 @@ h2{font-size:19px;margin:0 0 8px}
 .pl{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
 .pl i{flex:none;width:1.2em;text-align:center;font-style:normal}
 .pl span{min-width:0;overflow-wrap:anywhere}
+.team-btn{display:block;width:100%;text-align:left;padding:12px;margin:8px 0;min-height:64px;background:var(--bg)}
+.team-btn.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.team-btn .tn{font-weight:700}
+.team-btn .tm,.team-btn .td{color:var(--mute)}
+.team-btn .td{margin-top:4px}
+.tier{padding:6px 0;border-top:1px solid var(--line)}
+.keyrow{padding:8px 0;border-top:1px solid var(--line)}
+.keyrow input{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -115,6 +123,11 @@ h2{font-size:19px;margin:0 0 8px}
     <div id="upd" class="mute"></div>
   </div>
   <div id="needs" class="card"></div>
+  <div class="card" id="teamcard">
+    <h2>Team</h2>
+    <div id="team-list"><div class="mute">Checking...</div></div>
+    <div id="team-where" class="mute"></div>
+  </div>
   <div class="card">
     <h2>Controls</h2>
     <div class="ctl">
@@ -338,6 +351,83 @@ function getOverview(){
   });
 }
 
+/* ---- Now: team ---- */
+var PRESETS=null,SETUP=null;
+var TIER_NAMES={'oc-free':'OpenCode free','nvidia':'NVIDIA free','or-free':'OpenRouter free',
+  'cloudflare':'Cloudflare Workers AI','gemini-lite':'Gemini Flash-Lite','go':'OpenCode Go',
+  'or-paid':'OpenRouter paid','gemini-extra':'Gemini extra','kimi':'Kimi CLI','copilot':'GitHub Copilot'};
+function renderTeam(){
+  var box=$('team-list');box.replaceChildren();
+  if(!PRESETS){box.appendChild(el('div','mute','Could not read teams.'));}
+  else{
+    (PRESETS.presets||[]).forEach(function(p){
+      var on=PRESETS.active===p.id;
+      var b=el('button','team-btn'+(on?' on':''));
+      b.appendChild(el('div','tn',(p.name||p.id)+(on?' (active)':'')));
+      b.appendChild(el('div','tm',p.cost||''));
+      b.appendChild(el('div','td',p.description||''));
+      b.addEventListener('click',function(){openTeam(p.id);});
+      box.appendChild(b);
+    });
+  }
+  var where=$('team-where');
+  if(!SETUP||!SETUP.name){where.textContent='';return;}
+  var keys=SETUP.keys||{},set=[],miss=[];
+  Object.keys(keys).forEach(function(k){if(keys[k]==='set')set.push(k);else miss.push(k);});
+  where.textContent='Keys set: '+(set.length?set.join(', '):'none')+'. Missing: '+(miss.length?miss.join(', '):'none')+'.';
+}
+function refreshTeam(){
+  return Promise.all([api('/api/presets'),api('/api/setup')]).then(function(r){
+    if(r[0].ok)PRESETS=r[0].j;
+    if(r[1].ok)SETUP=r[1].j;
+    renderTeam();
+  }).catch(function(e){if(e.message!=='auth')renderTeam();});
+}
+function openTeam(id){
+  api('/api/preset',{method:'POST',body:JSON.stringify({id:id,dry_run:true})}).then(function(r){
+    if(!r.ok){toast((r.j&&r.j.error)||'Could not read that team.',true);return;}
+    var j=r.j,body=el('div','');
+    body.appendChild(el('div','banner',(j.name||id)+(j.cost?' - '+j.cost:'')));
+    if(j.description)body.appendChild(el('div','mute',j.description));
+    body.appendChild(el('div','banner','Tiers in order'));
+    (j.tiers||[]).forEach(function(t){body.appendChild(el('div','tier',TIER_NAMES[t]||t));});
+    if((j.overrides||[]).length){
+      body.appendChild(el('div','banner','Your config.sh overrides'));
+      j.overrides.forEach(function(o){body.appendChild(el('div','mute',o));});
+    }
+    var keys=j.keys||{},missing=[];
+    Object.keys(keys).forEach(function(k){if(keys[k]!=='set')missing.push(k);});
+    if(missing.length){
+      body.appendChild(el('div','banner','Missing keys (optional; set what you have)'));
+      missing.forEach(function(k){
+        var row=el('div','keyrow');
+        row.appendChild(el('div','mute',k));
+        var inp=el('input');inp.type='password';inp.autocomplete='off';inp.setAttribute('aria-label','Value for '+k);
+        var save=el('button','','Save '+k);
+        save.addEventListener('click',function(){
+          var v=inp.value.trim();if(!v){toast('Type the key first.',true);return;}
+          save.disabled=true;
+          api('/api/keys',{method:'POST',body:JSON.stringify({name:k,value:v})}).then(function(x){
+            if(x.ok){toast(k+' saved');closeSheet();openTeam(id);}
+            else{toast((x.j&&x.j.error)||'Could not save.',true);save.disabled=false;}
+          }).catch(function(e){if(e.message!=='auth')toast('Could not reach the Mac.',true);save.disabled=false;});
+        });
+        row.appendChild(inp);row.appendChild(save);body.appendChild(row);
+      });
+    }else body.appendChild(el('div','mute','All keys this team can use are set.'));
+    openSheet('Team',body,[
+      {label:'Cancel',fn:function(c){c();}},
+      {label:'Apply',pri:true,fn:function(c,btn){
+        btn.disabled=true;
+        api('/api/preset',{method:'POST',body:JSON.stringify({id:id,dry_run:false})}).then(function(x){
+          if(x.ok){c();toast('Team applied. It starts with the next job.');refreshTeam();}
+          else{toast((x.j&&x.j.error)||'Could not apply.',true);btn.disabled=false;}
+        }).catch(function(e){if(e.message!=='auth')toast('Could not reach the Mac.',true);btn.disabled=false;});
+      }}
+    ]);
+  }).catch(function(e){if(e.message!=='auth')toast('Could not reach the Mac.',true);});
+}
+
 /* ---- Now: controls ---- */
 function control(action){
   var btns=[$('b-nudge'),$('b-pause')];
@@ -464,7 +554,8 @@ txt.addEventListener('keydown',function(e){
 var overview=makeLoop(getOverview,function(){return fails>0?6000:15000;},function(){return !document.hidden;});
 var progress=makeLoop(getProgress,function(){return 15000;},function(){return !document.hidden&&tab==='prog';});
 var chat=makeLoop(getChat,function(){return 3000;},function(){return !document.hidden&&tab==='chat';});
-function syncLoops(){overview.kick();progress.kick();chat.kick();}
+var team=makeLoop(refreshTeam,function(){return 30000;},function(){return !document.hidden&&tab==='now';});
+function syncLoops(){overview.kick();progress.kick();chat.kick();team.kick();}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){size=null;syncLoops();}});
 
 var standalone=(navigator.standalone===true)||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);

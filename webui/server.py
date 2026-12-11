@@ -12,6 +12,9 @@ STATE = os.environ.get("WEBUI_STATE_DIR", HERE)  # tests only
 WARROOM = os.environ.get("WARROOM_LOG", os.path.join(BUS, "warroom", "WARROOM.log"))
 POST_SH = os.environ.get("POST_SH", os.path.join(BUS, "warroom", "post.sh"))
 WAKE_SH = os.environ.get("WAKE_SH", os.path.join(BUS, "wake.sh"))
+SETUP_SH = os.environ.get("SETUP_SH", os.path.join(BUS, "setup.sh"))
+PRESET_IDS = ("zero-dollar", "budget", "heavyweight", "student-teacher")
+KEY_NAMES = {"gemini-key", "openrouter-key", "nvidia-key", "opencode-key", "cloudflare-key", "cloudflare-account-id"}
 PLAN = os.environ.get("PLAN_FILE", os.path.join(BUS, "TODAY-PLAN.md"))
 PW_FILE = os.environ.get("WEBUI_PASSWORD_FILE", os.path.join(HOME, ".awr", "webui-password"))
 PORT = int(os.environ.get("WEBUI_PORT", "8787"))
@@ -507,6 +510,24 @@ def post_boss(text):
         return False
 
 
+def setup_json(args, stdin_text=None, timeout=20):
+    """Run setup.sh (the one shared code path) and return its JSON, or None.
+    A key value, when given, goes on stdin only and is never logged or echoed."""
+    try:
+        r = subprocess.run([SETUP_SH] + args, input=stdin_text, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           text=True, timeout=timeout, env=os.environ.copy())
+    except Exception as e:
+        log("setup.sh failed: " + type(e).__name__)
+        return None
+    out = (r.stdout or "").strip()
+    if not out:
+        return None
+    try:
+        return json.loads(out)
+    except ValueError:
+        return None
+
+
 def do_control(action):
     """-> (ok, plain English message)"""
     global _last_nudge
@@ -697,6 +718,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"lines": lines, "size": size})
         if path == "/api/overview":
             return self._json(200, build_overview())
+        if path == "/api/presets":
+            d = setup_json(["--presets-json"])
+            return self._json(200 if d else 500, d or {"error": "Could not read teams."})
+        if path == "/api/setup":
+            d = setup_json(["--setup-json"])
+            return self._json(200 if d else 500, d or {"error": "Could not read the team."})
         if path == "/api/progress":
             try:
                 n = max(1, min(100, int(parse_qs(u.query).get("n", ["40"])[0])))
@@ -722,11 +749,32 @@ class Handler(BaseHTTPRequestHandler):
             return self._login()
         if not self._authed():
             return self._json(401, {"error": "Please sign in."})
-        if path not in ("/api/post", "/api/cmd", "/api/control"):
+        if path not in ("/api/post", "/api/cmd", "/api/control", "/api/preset", "/api/keys"):
             return self._json(404, {"error": "Not found."})
         body = self._body_json()
         if body is None:
             return
+        if path == "/api/preset":
+            pid = body.get("id")
+            if pid not in PRESET_IDS:
+                return self._json(400, {"error": "Unknown team."})
+            args = ["--preset", pid, "--json"]
+            if body.get("dry_run"):
+                args.append("--dry-run")
+            d = setup_json(args)
+            if not d or not d.get("ok"):
+                return self._json(400, d or {"error": "Could not apply the team."})
+            return self._json(200, d)
+        if path == "/api/keys":
+            name, value = body.get("name"), body.get("value")
+            if name not in KEY_NAMES:
+                return self._json(400, {"error": "Unknown key name."})
+            if not isinstance(value, str) or not value.strip() or len(value) > 4000:
+                return self._json(400, {"error": "Nothing to save."})
+            d = setup_json(["--set-key", name, "--json"], stdin_text=value + "\n", timeout=10)
+            if not d or not d.get("ok"):
+                return self._json(400, {"error": "Could not save the key."})
+            return self._json(200, {"ok": True, "name": name, "status": "set"})
         if path == "/api/control":
             act = body.get("action")
             if act not in ("nudge", "pause", "resume"):

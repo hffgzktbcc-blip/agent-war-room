@@ -14,6 +14,10 @@ case "${1:-}" in
 esac
 BRANCH="$1"; PROMPT="${2:-}"; BASE="${3:-origin/main}"
 [ -f "$PROMPT" ] || { echo "no prompt file: $PROMPT" >&2; exit 1; }
+# Optional team routing: every job, or only while Claude rests.
+if [ "${FALLBACK_ONLY:-0}" = 1 ] || { [ "${FALLBACK_ON_CLAUDE_RESTING:-0}" = 1 ] && [ -f "$AWR_HOME/CLAUDE_RESTING" ]; }; then
+  exec "$(cd "$(dirname "$0")" && pwd)/model-fallback-job.sh" "$BRANCH" "$PROMPT" "$BASE"
+fi
 HEADER="Fresh session, model ${BUILDER_MODEL}. One small job only. Stop near ${BUILDER_STOP_NEAR} turns and leave a handoff note (goal, branch, done, next, test command) on the PR and in $AWR_HOME/inbox/. Commit as ${GIT_AUTHOR_NAME_PUBLIC}, no bot or co-author trailers, target main, never force-push main. You never orchestrate other agents."
 if [ -n "$T" ] && curl -s -o /dev/null --max-time 3 "$T3_URL"; then
   ID=$( { echo "$HEADER"; echo; cat "$PROMPT"; } | "$T" thread start "$AWR_REPO" --provider claudeAgent --model "$BUILDER_MODEL_ID" --worktree "$BASE" --branch "$BRANCH" --title "$BRANCH" - )

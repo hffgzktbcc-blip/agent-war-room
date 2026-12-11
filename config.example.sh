@@ -27,6 +27,30 @@ ORCH_MODEL="your-orchestrator-model"    # `agy --model` for the orchestrator (se
 CHEAP_MODEL="your-cheap-model"          # `agy --model` for log reading, quick replies, digests
 AGY_CMD="agy"                           # Antigravity CLI binary
 
+# --- Team presets and fallback builder ---------------------------------------
+# setup.sh stores the selected preset in ~/.awr/active-preset. With no preset,
+# routing stays Claude-only, exactly as before.
+AWR_KEYS_DIR="${AWR_KEYS_DIR:-$HOME/.awr}"
+FALLBACK_ONLY=0                         # 1 = every builder job uses model-fallback-job.sh
+FALLBACK_ON_CLAUDE_RESTING=0            # 1 = use it when $AWR_HOME/CLAUDE_RESTING exists
+FALLBACK_TIERS="oc-free nvidia or-free cloudflare gemini-lite go or-paid gemini-extra kimi"
+FALLBACK_WT_ROOT="${FALLBACK_WT_ROOT:-$HOME/.awr/worktrees}"
+FALLBACK_ATTEMPT_SECS="${FALLBACK_ATTEMPT_SECS:-2700}"
+FALLBACK_ERROR_SECS="${FALLBACK_ERROR_SECS:-300}"
+FALLBACK_SILENT_SECS="${FALLBACK_SILENT_SECS:-600}"
+FALLBACK_OC_FREE_MODELS="opencode/deepseek-v4.1-flash-free opencode/glm-5.3-flash-free"
+FALLBACK_NVIDIA_MODELS="nvidia/moonshotai/kimi-k3.1-pro nvidia/mistralai/mistral-large-4-1t-a52b nvidia/minimaxai/minimax-m3.1-flash nvidia/nvidia/nemotron-3-ultra-550b-a55b"
+FALLBACK_OR_FREE_MODELS="openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+FALLBACK_CF_MODELS="cloudflare-workers-ai/@cf/zai-org/glm-4.7-flash cloudflare-workers-ai/@cf/google/gemma-4-26b-a4b-it cloudflare-workers-ai/@cf/openai/gpt-oss-120b"
+FALLBACK_GEMINI_MODELS="gemini-3.5-flash-lite gemini-3.1-flash-lite"
+FALLBACK_GO_MODELS="opencode-go/glm-5.3 opencode-go/deepseek-v4.1-flash"
+FALLBACK_OR_PAID_MODELS="openrouter/~deepseek/deepseek-v4-flash-latest"
+FALLBACK_GEMINI_EXTRA_MODELS="gemini-3.6-flash gemini-3.8-flash gemini-3.7-flash gemini-3-flash-preview gemini-3.1-pro-preview"
+OPENCODE_CMD="${OPENCODE_CMD:-opencode}"
+GEMINI_CMD="${GEMINI_CMD:-gemini}"
+COPILOT_CMD="${COPILOT_CMD:-copilot}"
+KIMI_CMD="${KIMI_CMD:-kimi}"
+
 # --- Turn caps ----------------------------------------------------------------
 BUILDER_MAX_TURNS=60          # Sonnet builder cap
 BUILDER_STOP_NEAR=45          # told to stop and leave a handoff note near this many turns

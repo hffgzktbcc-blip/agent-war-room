@@ -267,7 +267,8 @@ class MockServer(unittest.TestCase):
 
     def test_page_reads_only_known_api_paths(self):
         paths = set(re.findall(r"'(/api/[a-z]+)", read("index.html")))
-        self.assertEqual(paths, {"/api/overview", "/api/control", "/api/plan", "/api/progress", "/api/log", "/api/post"})
+        self.assertEqual(paths, {"/api/overview", "/api/control", "/api/plan", "/api/progress", "/api/log", "/api/post",
+                                 "/api/presets", "/api/setup", "/api/preset", "/api/keys"})
 
 
 if __name__ == "__main__":

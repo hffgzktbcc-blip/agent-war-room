@@ -34,3 +34,13 @@ webui/tunnel.lock/
 webui/.tunnel-backoff
 webui/TUNNEL_OFF
 prompts/lead-job.md
+
+# team preset keys (written by setup.sh into ~/.awr; never commit)
+gemini-key
+openrouter-key
+nvidia-key
+opencode-key
+cloudflare-key
+cloudflare-account-id
+active-preset
+previous-preset
