@@ -459,6 +459,28 @@ def write(path, text, mode=None):
         os.chmod(path, mode)
 
 
+class TestPort(unittest.TestCase):
+    def test_invalid_port_logs_and_exits_without_starting(self):
+        for value in ("abc", "0", "65536"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as state:
+                env = dict(os.environ, WEBUI_PORT=value, WEBUI_STATE_DIR=state)
+                result = subprocess.run(
+                    [sys.executable, os.path.join(HERE, "server.py")],
+                    env=env, capture_output=True, text=True, timeout=3,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertIn("WEBUI_PORT", result.stderr)
+                self.assertFalse(os.path.exists(os.path.join(state, "server.pid")))
+                with open(os.path.join(state, "server.log")) as log:
+                    self.assertIn("WEBUI_PORT", log.read())
+
+    def test_valid_port_values(self):
+        for value, expected in (("8787", 8787), ("1", 1), ("65535", 65535)):
+            with self.subTest(value=value):
+                self.assertEqual(server.parse_port(value), expected)
+
+
 class TestPure(unittest.TestCase):
     def test_needs_detection(self):
         lines = L("[10:01] CLAUDE: BOSS, should I merge PR 5?",

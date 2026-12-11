@@ -17,7 +17,7 @@ PRESET_IDS = ("zero-dollar", "budget", "heavyweight", "student-teacher")
 KEY_NAMES = {"gemini-key", "openrouter-key", "nvidia-key", "opencode-key", "cloudflare-key", "cloudflare-account-id"}
 PLAN = os.environ.get("PLAN_FILE", os.path.join(BUS, "TODAY-PLAN.md"))
 PW_FILE = os.environ.get("WEBUI_PASSWORD_FILE", os.path.join(HOME, ".awr", "webui-password"))
-PORT = int(os.environ.get("WEBUI_PORT", "8787"))
+DEFAULT_PORT = 8787
 HOST = "127.0.0.1"  # never anything else
 LOGF = os.path.join(STATE, "server.log")
 SECRET_FILE = os.path.join(STATE, ".secret")
@@ -824,15 +824,30 @@ def make_server(port):
     return Server((HOST, port), Handler)
 
 
+def parse_port(value):
+    port = int(value)
+    if not 1 <= port <= 65535:
+        raise ValueError("port out of range")
+    return port
+
+
 def main():
     os.makedirs(STATE, exist_ok=True)
+    value = os.environ.get("WEBUI_PORT", str(DEFAULT_PORT))
+    try:
+        port = parse_port(value)
+    except ValueError:
+        message = f"Bad WEBUI_PORT {value!r}; expected a port from 1 to 65535."
+        log(message)
+        print(message, file=sys.stderr)
+        return 2
     lock = open(os.path.join(STATE, "server.lock"), "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return 0  # already running
     try:
-        srv = make_server(PORT)
+        srv = make_server(port)
     except OSError:
         return 0  # port in use: exit quietly
     get_secret()
