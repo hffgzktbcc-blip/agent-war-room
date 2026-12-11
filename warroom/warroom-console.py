@@ -54,7 +54,7 @@ SPRITES = {
     "watchdog": "[#_#]",
 }
 DEFAULT_SPRITE = "(._.)"
-LINE_RE = re.compile(r"^(\[[0-9:]+\]) ([A-Za-z][A-Za-z -]*?):( .*|)$")
+LINE_RE = re.compile(r"^(\[[0-9:]+\]) ([A-Za-z][A-Za-z0-9_ -]*?):( .*|)$")
 
 # colour pair per speaker (1 red, 2 blue, 3 magenta, 4 green, 5 yellow)
 SPEAKER_COLOURS = {
